@@ -10,18 +10,10 @@ authors.workspace = true
 
 [dependencies]
 octowatcher-core.workspace = true
-anyhow.workspace = true
-async-channel.workspace = true
 chrono.workspace = true
-dirs.workspace = true
-futures-lite.workspace = true
 rune.workspace = true
 rune-kit.workspace = true
-png.workspace = true
 semver.workspace = true
-serde_json.workspace = true
-tray-icon.workspace = true
-unicode-segmentation.workspace = true
 
 [features]
 # Headless scenes over made-up reviews (`--scene reviews`), for screenshots.
@@ -29,9 +21,6 @@ demo = ["octowatcher-core/test-support"]
 
 [dev-dependencies]
 octowatcher-core = { workspace = true, features = ["test-support"] }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.18"
 
 [package.metadata.bundle]
 name = "Octowatcher"
@@ -49,15 +38,12 @@ icon = [
 ]
 category = "Developer Tool"
 copyright = "Copyright (c) Matteo Gassend 2026"
-# Runtime libraries gpui (X11/Wayland, Vulkan) and the tray (GTK, AppIndicator) link against.
+# Runtime libraries Rune uses on Linux.
 deb_depends = [
     "libxkbcommon0",
     "libxkbcommon-x11-0",
     "libwayland-client0",
     "libvulkan1",
-    "libgtk-3-0",
-    "libayatana-appindicator3-1",
-    "libxdo3",
 ]
 
 [package.metadata.bundle.linux]

@@ -95,7 +95,7 @@ fn toolbar(s: &Octowatcher, t: &Theme, titlebar_inset: f32) -> El {
             .variant(IconButtonVariant::Ghost)
             .label("Check GitHub now")
             .help("Check GitHub now (⌘R)")
-            .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| {
+            .on_press(|s: &mut Octowatcher, tx: &mut Tx| {
                 s.command(octowatcher_core::engine::Command::ForceRefresh, tx)
             })
             .build(&t.k)
@@ -328,7 +328,7 @@ fn status_bar(s: &Octowatcher, t: &Theme) -> El {
                     .label(format!("Restart to update to {version}"))
                     .focusable(true)
                     .cursor(rune::Cursor::Pointer)
-                    .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| s.restart(tx))
+                    .on_press(|s: &mut Octowatcher, tx: &mut Tx| s.restart(tx))
                     .child(
                         text(format!("Restart to update to {version}"))
                             .font(META)
@@ -416,7 +416,7 @@ fn prompt(s: &Octowatcher, t: &Theme, layer: &mut Vec<El>) {
         .mt(18.0)
         .children(cancel.map(|label| {
             widgets::button(label)
-                .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| s.answer_prompt(false, tx))
+                .on_press(|s: &mut Octowatcher, tx: &mut Tx| s.answer_prompt(false, tx))
                 .build(&t.k)
                 .key("prompt-cancel")
                 .min_w(76.0)
@@ -425,7 +425,7 @@ fn prompt(s: &Octowatcher, t: &Theme, layer: &mut Vec<El>) {
         .child(
             widgets::button(accept)
                 .variant(ButtonVariant::Contrast)
-                .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| s.answer_prompt(true, tx))
+                .on_press(|s: &mut Octowatcher, tx: &mut Tx| s.answer_prompt(true, tx))
                 .build(&t.k)
                 .key("prompt-accept")
                 .min_w(76.0)

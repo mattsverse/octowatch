@@ -59,7 +59,7 @@ fn health_action(
         super::widgets::link(t, key, label, press)
     } else {
         super::widgets::button(label)
-            .on_press_tx(press)
+            .on_press(press)
             .build(&t.k)
             .key(key)
     }
@@ -183,7 +183,7 @@ fn health(s: &Octowatcher, t: &Theme) -> El {
                     super::widgets::button(if s.copied_login { "Copied" } else { "Copy" })
                         .icon(&icons::COPY)
                         .variant(ButtonVariant::Contrast)
-                        .on_press_tx(move |s: &mut Octowatcher, tx: &mut Tx| {
+                        .on_press(move |s: &mut Octowatcher, tx: &mut Tx| {
                             tx.copy(copy.clone());
                             s.copied_login = true;
                         })
@@ -192,7 +192,7 @@ fn health(s: &Octowatcher, t: &Theme) -> El {
                 )
                 .child(
                     super::widgets::button("Refresh")
-                        .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| {
+                        .on_press(|s: &mut Octowatcher, tx: &mut Tx| {
                             s.command(Command::Refresh, tx)
                         })
                         .build(&t.k)
@@ -203,7 +203,7 @@ fn health(s: &Octowatcher, t: &Theme) -> El {
     if matches!(health.readiness, Readiness::Missing) {
         github_row = github_row.trailing(
             super::widgets::button("Install…")
-                .on_press_tx(|_: &mut Octowatcher, tx: &mut Tx| {
+                .on_press(|_: &mut Octowatcher, tx: &mut Tx| {
                     open_url("https://cli.github.com/", tx)
                 })
                 .build(&t.k)
@@ -692,7 +692,7 @@ fn notifications(s: &Octowatcher, t: &Theme) -> El {
             .detail(t, "Check that alerts reach you.")
             .trailing(
                 super::widgets::button("Send")
-                    .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| s.command(Command::SendTestNotification, tx))
+                    .on_press(|s: &mut Octowatcher, tx: &mut Tx| s.command(Command::SendTestNotification, tx))
                     .build(&t.k)
                     .key("test-notification"),
             )

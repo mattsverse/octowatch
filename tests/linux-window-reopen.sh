@@ -83,13 +83,13 @@ XDG_RUNTIME_DIR="$workspace/alternate-runtime" "$binary" --background
 env -u XDG_RUNTIME_DIR "$binary"
 await window_exists
 old=$(await window_for_app)
-# The actual WM Close action invokes our minimize-on-close handler.
+# Close hides the Rune window while the tray and event loop stay alive.
 wmctrl -ic "$(printf '0x%x' "$old")"
-is_minimized() { xprop -id "$old" WM_STATE 2>/dev/null | grep -q Iconic; }
-await is_minimized
+is_hidden() { ! window_exists; }
+await is_hidden
 kill -0 "$app_pid"
 "$binary" --background
-is_minimized
+[[ -z $(window_for_app) ]]
 # A repeated ordinary launch must return and reveal one window of the same PID.
 "$binary"
 restored() {
@@ -104,6 +104,7 @@ await only_one_visible_window
 # Test the native minimize button path too, without invoking Close.
 old=$(await window_for_app)
 xdotool windowminimize "$old"
+is_minimized() { xprop -id "$old" WM_STATE 2>/dev/null | grep -q Iconic; }
 await is_minimized
 "$binary"
 await restored

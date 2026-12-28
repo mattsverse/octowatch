@@ -25,7 +25,7 @@ It finds the GitHub repositories in your project folders, checks GitHub every fe
 
 ## Requirements
 
-- macOS, or Linux with a desktop that shows tray icons (AppIndicator).
+- macOS, or Linux with a desktop that shows tray icons (StatusNotifierItem).
 - The [GitHub CLI](https://cli.github.com/) (`gh`) **2.81 or newer**, logged in:
 
   ```sh
@@ -175,7 +175,7 @@ If an account is signed out, its authentication expires, or its verified identit
 
 **Appearance** offers **System**, **Light** and **Dark**. System follows the desktop's appearance and updates an open window when it changes. Light and Dark override it immediately, and the choice is saved across restarts. Missing, unrecognized or invalid appearance values default to System while preserving the rest of your saved settings and reviews. The dark palette keeps Octowatcher's existing identity, with clearer muted text and hover states; the light palette uses matching shades. Snoozed reviews use dimmer text while their buttons and status labels stay readable.
 
-On Linux, System uses the desktop's XDG settings portal. If the portal is unavailable or reports no preference, GPUI uses light appearance; choose Light or Dark explicitly if your desktop doesn't report changes. The macOS tray glyph follows the menu bar's appearance automatically. Linux uses a black glyph with a white outline for visibility on light and dark panels, independently of the window's appearance. Native title bars, tray menus and macOS dialogs follow the desktop's theme. GPUI's built-in Linux dialogs use their own styling.
+On Linux, System uses the desktop's XDG settings portal. If the portal is unavailable or reports no preference, choose Light or Dark explicitly. The macOS tray glyph follows the menu bar's appearance automatically. Linux uses a black glyph with a white outline for visibility on light and dark panels, independently of the window's appearance. Native title bars, tray menus and macOS dialogs follow the desktop's theme.
 
 This tab sets how often Octowatcher checks GitHub: every 1, 2, 5, 10, 15, 30 or 60 minutes. The default is 2 minutes.
 
@@ -206,17 +206,17 @@ Disabling startup in your desktop's login settings is respected; Octowatcher doe
 
 Focus follows the same review or repository when a background check reorders the list. Matching repository names and PR numbers on different GitHub hosts or receiving accounts have separate focus stops and actions. Account toggles and per-repository account selections also support keyboard navigation. If a focused control disappears, focus moves to a nearby remaining control of the same type when possible, so review-card focus stays on a card and Snooze focus stays on Snooze. Empty and loading lists still allow navigation through the header and tabs.
 
-The current GPUI dependency (0.2.2) does not expose an accessibility tree or APIs for control roles, accessible names, selected states, or screen-reader announcements. Keyboard access is supported, but the custom window controls cannot currently be exposed to VoiceOver or Linux screen readers. Native menus and dialogs depend on platform support. Full assistive-technology support requires a framework change; this feature does not upgrade GPUI or change saved settings.
+Keyboard access is supported. Screen-reader coverage depends on Rune and the platform. Native menus and dialogs depend on platform support.
 
 ### Running in the background
 
 Closing the window doesn't quit Octowatcher. It keeps checking from the tray. To get the window back, choose **Open Octowatcher** from the tray menu, or on macOS click the Dock icon. To stop the app, choose **Quit Octowatcher**.
 
-On Linux, **Close** minimizes the window and leaves its taskbar entry available. GPUI's Linux backend otherwise exits when the last window is destroyed. Opening Octowatcher again creates a visible window with the same app state and window bounds. The desktop controls whether it receives keyboard focus. On macOS, Close removes the window as before.
+On Linux, the desktop controls whether a reopened window receives keyboard focus.
 
 There is one running instance per user, even if you launch another copy or start it from a terminal. An ordinary launch brings back that instance's window; a login launch leaves it quietly in the background. This prevents duplicate checks, notifications, and simultaneous state writes. The instance lock uses the OS’s private directory for your user ID: `/run/user/<uid>` on Linux and the Darwin user cache on macOS. Changing `HOME`, `XDG_RUNTIME_DIR`, or home permissions does not create another instance. Linux requires that user runtime directory to exist with mode `0700`, as provisioned by typical desktop login managers; a custom `XDG_RUNTIME_DIR` alone is insufficient. **Quit Octowatcher** stops it until you open it again or next sign in, without disabling launch at login. Restarting after an update opens the new version's window.
 
-For a quiet manual launch, pass `--background` to the binary or AppImage (on macOS, use `open /Applications/Octowatcher.app --args --background`). If the app cannot create its tray icon, it opens the window so you can still access it. On Linux, the desktop must still provide a visible AppIndicator tray; a successfully created icon cannot tell Octowatcher whether the desktop displays it.
+For a quiet manual launch, pass `--background` to the binary or AppImage (on macOS, use `open /Applications/Octowatcher.app --args --background`). If the app cannot create its tray icon, it opens the window so you can still access it. On Linux, the desktop must still provide a StatusNotifierItem host; Octowatcher does not check whether the desktop displays the icon.
 
 ## Where your data lives
 
@@ -252,10 +252,10 @@ You need a recent stable Rust toolchain. The repository includes a `mise.toml` i
 
 The workspace has two crates:
 
-- `crates/octowatcher-core`: everything except the UI. It covers repository discovery, GitHub sync through `gh`, persisted state, notification decisions, and the platform integrations (notifications, launch at login, single instance, self-update). It doesn't link gpui.
-- `crates/octowatcher`: the gpui window and tray that render the core, built as the `octowatcher` binary.
+- `crates/octowatcher-core`: everything except the UI. It covers repository discovery, GitHub sync through `gh`, persisted state, notification decisions, and the platform integrations (notifications, launch at login, single instance, self-update). It doesn't link Rune.
+- `crates/octowatcher`: the Rune window and tray that render the core, built as the `octowatcher` binary.
 
-The core's `engine` makes every decision without awaiting anything. It turns each user command, finished job or timer into state changes and a list of effects. The app runs the jobs on gpui's executors, feeds their results back in, and handles the effects only a UI can, like opening a URL, a window or a dialog. Engine tests drive it with plain events, with no window or async runtime.
+The core's `engine` makes every decision without awaiting anything. It turns each user command, finished job or timer into state changes and a list of effects. The app runs blocking jobs on worker threads and polls async jobs on the UI thread, feeds their results back in, and handles the effects only a UI can, like opening a URL, a window or a dialog. Engine tests drive it with plain events, with no window or async runtime.
 
 ```sh
 cargo run --release
@@ -266,7 +266,7 @@ On Linux, install the development headers first. On Debian or Ubuntu:
 ```sh
 sudo apt install libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
   libx11-xcb-dev libxcb1-dev libfontconfig-dev libssl-dev \
-  libgtk-3-dev libayatana-appindicator3-dev libxdo-dev libdbus-1-dev
+  libdbus-1-dev
 ```
 
 On macOS, notification permission and delivery require a signed `.app` bundle; they don't work when running the bare binary with `cargo run`. An ad-hoc signature is sufficient. To build the app bundle, use [`cargo-bundle`](https://github.com/burtonageo/cargo-bundle):

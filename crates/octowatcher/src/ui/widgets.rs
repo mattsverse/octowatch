@@ -91,7 +91,7 @@ pub struct Row {
 }
 
 impl Row {
-    pub fn new(key: impl Into<String>, t: &Theme, title: impl Into<String>) -> Self {
+    pub fn new(key: impl Into<String>, t: &Theme, title: impl rune::IntoTextStr) -> Self {
         Self {
             key: key.into(),
             leading: None,
@@ -116,7 +116,7 @@ impl Row {
         self
     }
 
-    pub fn detail(mut self, t: &Theme, detail: impl Into<String>) -> Self {
+    pub fn detail(mut self, t: &Theme, detail: impl rune::IntoTextStr) -> Self {
         self.detail = Some(
             text(detail)
                 .key("detail")
@@ -263,7 +263,7 @@ pub fn person(t: &Theme, login: &str, quiet: bool) -> El {
 }
 
 /// A small coloured label (Draft, Re-review, Snoozed).
-pub fn badge(key: &str, label: impl Into<String>, fg: rune::Color, bg: rune::Color) -> El {
+pub fn badge(key: &str, label: impl rune::IntoTextStr, fg: rune::Color, bg: rune::Color) -> El {
     row()
         .key(key)
         .h(19.0)
@@ -277,7 +277,7 @@ pub fn badge(key: &str, label: impl Into<String>, fg: rune::Color, bg: rune::Col
 pub fn badge_icon(
     key: &str,
     i: &'static Icon,
-    label: impl Into<String>,
+    label: impl rune::IntoTextStr,
     fg: rune::Color,
     bg: rune::Color,
 ) -> El {
@@ -357,7 +357,7 @@ pub fn banner(
     key: &str,
     i: &'static Icon,
     tint: rune::Color,
-    message: impl Into<String>,
+    message: impl rune::IntoTextStr,
     action: Option<El>,
 ) -> El {
     banner_with(
@@ -477,7 +477,7 @@ pub fn segmented<S: 'static>(
                 .center()
                 .cursor(rune::Cursor::Pointer)
                 .hover_group()
-                .on_press_tx(move |s: &mut S, tx| pick(s, ix, tx))
+                .on_press(move |s: &mut S, tx: &mut rune::Tx| pick(s, ix, tx))
                 .child(
                     text(option.to_string())
                         .font(if on {
@@ -625,7 +625,7 @@ pub fn switch_paused<S: 'static>(
                 .a11y_hidden(),
         );
     if enabled {
-        e = e.cursor(rune::Cursor::Pointer).on_press_tx(press);
+        e = e.cursor(rune::Cursor::Pointer).on_press(press);
     } else {
         if !paused {
             e = e.opacity(0.45);
@@ -676,7 +676,7 @@ pub fn ring_button<S: 'static>(
         .hover(t.hover)
         .press(t.pressed)
         .cursor(rune::Cursor::Pointer)
-        .on_press_tx(press)
+        .on_press(press)
         .child(
             icon(i, 15.0)
                 .color(if open {
@@ -706,5 +706,5 @@ pub fn link<S: 'static>(
         .focusable(true)
         .focus_ring(2.0, 2.0, t.k.c.border_focus)
         .cursor(rune::Cursor::Pointer)
-        .on_press_tx(press)
+        .on_press(press)
 }
