@@ -12,19 +12,16 @@ authors = ["Matteo Gassend"]
 
 [workspace.dependencies]
 octowatcher-core = { path = "crates/octowatcher-core" }
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 async-channel = "2.5"
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 dirs = "7.0.0"
-futures-lite = "2.6"
+futures-lite = "2.7"
 libc = "0.2"
-png = "0.18"
 # Rune is pre-release: pin a `dev` revision, which is never rewritten.
-rune = { git = "https://github.com/anomalyco/rune", rev = "781e2b6d87cd5f32d6f4365956fad4baaf24ee50", features = ["native-file-dialog"] }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "781e2b6d87cd5f32d6f4365956fad4baaf24ee50" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "6ca595e26cee3f370a5bd2842a2e98d6739dbf24", features = ["native-file-dialog"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6ca595e26cee3f370a5bd2842a2e98d6739dbf24" }
 semver = "1"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 tempfile = "3.27"
-tray-icon = "0.26"
-unicode-segmentation = "1.13"

@@ -1,15 +1,8 @@
-use anyhow::Result;
-use octowatcher_core::engine::Command;
-use rune::AppHandle;
+use octowatcher_core::{engine::Command, store::PendingReview};
+use rune::{AppHandle, TrayEvent, TrayIcon, TrayItem, TraySpec};
+use semver::Version;
 
 use crate::app::Octowatcher;
-use semver::Version;
-use tray_icon::{
-    Icon, TrayIcon, TrayIconBuilder,
-    menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
-};
-
-use octowatcher_core::store::PendingReview;
 
 const SHOW_ID: &str = "show";
 const QUIT_ID: &str = "quit";
@@ -35,31 +28,44 @@ pub enum UpdateItem<'a> {
 /// The menu bar icon: its menu lists the pull requests waiting on a review,
 /// and its title shows how many there are.
 pub struct Tray {
-    icon: TrayIcon,
+    icon: rune::Tray,
 }
 
 impl Tray {
-    pub fn new(pending: &[PendingReview], status: Option<&str>, muted: bool) -> Result<Self> {
-        // Rune has its own X11/Wayland event loop; it doesn't initialize GTK
-        // for the AppIndicator and its menu. An initialization failure must
-        // return an error so quiet startup can fall back to opening a window.
-        #[cfg(target_os = "linux")]
-        gtk::init().map_err(|err| anyhow::anyhow!("could not initialize GTK: {err}"))?;
-        let builder = TrayIconBuilder::new();
-        // Templates are a macOS notion; elsewhere the icon is drawn as is.
-        #[cfg(target_os = "macos")]
-        let builder = builder.with_icon_templated(tray_icon());
-        #[cfg(not(target_os = "macos"))]
-        let builder = builder.with_icon(tray_icon());
-        let icon = builder
-            .with_tooltip("Octowatcher")
-            .with_menu(Box::new(build_menu(
-                pending,
-                UpdateItem::Check,
-                status,
-                muted,
-            )?))
-            .build()?;
+    pub fn new(
+        handle: AppHandle<Octowatcher>,
+        pending: &[PendingReview],
+        status: Option<&str>,
+        muted: bool,
+    ) -> Result<Self, rune::TrayError> {
+        let spec = TraySpec::new("octowatcher", "Octowatcher", tray_icon()?)
+            .tooltip("Octowatcher")
+            .menu_on_primary_click(true)
+            .menu(build_menu(pending, UpdateItem::Check, status, muted));
+        let icon = rune::Tray::new(spec, move |event| {
+            let id = match event {
+                TrayEvent::Menu(id) => id,
+                TrayEvent::Activate { .. } => SHOW_ID.to_owned(),
+                _ => return,
+            };
+            handle.update(move |s: &mut Octowatcher, tx| match id.as_str() {
+                SHOW_ID => s.show_window(),
+                MUTE_ID => s.command(Command::ToggleNotificationsMuted, tx),
+                REFRESH_ID => s.command(Command::ForceRefresh, tx),
+                RESTART_ID => s.restart(tx),
+                CHECK_UPDATES_ID => s.command(Command::CheckForUpdates { manual: true }, tx),
+                INSTALL_ID => s.command(Command::InstallUpdate, tx),
+                QUIT_ID => s.quit(tx),
+                id => {
+                    if let Some((_, url)) = id
+                        .strip_prefix(OPEN_PREFIX)
+                        .and_then(|id| id.split_once(':'))
+                    {
+                        crate::app::open_url(url, tx);
+                    }
+                }
+            });
+        })?;
         let tray = Self { icon };
         tray.set_count(pending.len());
         Ok(tray)
@@ -71,67 +77,19 @@ impl Tray {
         update: UpdateItem,
         status: Option<&str>,
         muted: bool,
-    ) -> Result<()> {
+    ) {
         self.icon
-            .set_menu(Some(Box::new(build_menu(pending, update, status, muted)?)));
+            .set_menu(build_menu(pending, update, status, muted));
         self.set_count(pending.len());
-        Ok(())
     }
 
     fn set_count(&self, count: usize) {
-        self.icon.set_title((count > 0).then(|| count.to_string()));
-    }
-}
-
-/// Routes clicks on the tray menu to the app for as long as it runs. The handler fires on the
-/// main thread; each click becomes an update on the app's state.
-pub fn listen(handle: AppHandle<Octowatcher>) {
-    #[cfg(target_os = "linux")]
-    {
-        // Rune runs its own X11/Wayland loop; keep GTK's tray and D-Bus callbacks turning
-        // even with no window. Each turn is bounded so it never starves the window.
-        let pump = handle.clone();
-        std::thread::Builder::new()
-            .name("octowatcher-gtk".into())
-            .spawn(move || {
-                loop {
-                    std::thread::sleep(std::time::Duration::from_millis(50));
-                    pump.update_if(|_, _| {
-                        if gtk::is_initialized_main_thread() {
-                            let context = gtk::glib::MainContext::default();
-                            for _ in 0..32 {
-                                if !context.pending() {
-                                    break;
-                                }
-                                context.iteration(false);
-                            }
-                        }
-                        false
-                    });
-                }
-            })
-            .expect("could not start the GTK pump");
-    }
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
-        let id = event.id.as_ref().to_string();
-        handle.update(move |s: &mut Octowatcher, tx| match id.as_str() {
-            SHOW_ID => s.show_window(),
-            MUTE_ID => s.command(Command::ToggleNotificationsMuted, tx),
-            REFRESH_ID => s.command(Command::ForceRefresh, tx),
-            RESTART_ID => s.restart(tx),
-            CHECK_UPDATES_ID => s.command(Command::CheckForUpdates { manual: true }, tx),
-            INSTALL_ID => s.command(Command::InstallUpdate, tx),
-            QUIT_ID => s.quit(tx),
-            id => {
-                if let Some((_, url)) = id
-                    .strip_prefix(OPEN_PREFIX)
-                    .and_then(|id| id.split_once(':'))
-                {
-                    crate::app::open_url(url, tx);
-                }
-            }
+        self.icon.set_title(if count == 0 {
+            String::new()
+        } else {
+            count.to_string()
         });
-    }));
+    }
 }
 
 fn build_menu(
@@ -139,16 +97,12 @@ fn build_menu(
     update: UpdateItem,
     status: Option<&str>,
     muted: bool,
-) -> Result<Menu> {
-    let menu = Menu::new();
+) -> Vec<TrayItem> {
+    let mut menu = Vec::new();
     if let Some(status) = status {
-        menu.append(&MenuItem::new(status, false, None))?;
+        menu.push(TrayItem::action("status", status).enabled(false));
     } else if pending.is_empty() {
-        menu.append(&MenuItem::new(
-            "Nothing waiting on your review.",
-            false,
-            None,
-        ))?;
+        menu.push(TrayItem::action("empty", "Nothing waiting on your review.").enabled(false));
     }
     for pr in pending {
         let mut label = format!(
@@ -163,45 +117,39 @@ fn build_menu(
         if pr.is_draft {
             label.push_str("  (draft)");
         }
-        menu.append(&MenuItem::with_id(
+        menu.push(TrayItem::action(
             format!("{OPEN_PREFIX}{}:{}", pr.account, pr.url),
             label,
-            true,
-            None,
-        ))?;
+        ));
     }
-    menu.append(&PredefinedMenuItem::separator())?;
-    menu.append(&MenuItem::with_id(REFRESH_ID, "Refresh Now", true, None))?;
-    menu.append(&MenuItem::with_id(
+    menu.push(TrayItem::Separator);
+    menu.push(TrayItem::action(REFRESH_ID, "Refresh Now"));
+    menu.push(TrayItem::action(
         MUTE_ID,
         if muted {
             "Resume Review Notifications"
         } else {
             "Mute Review Notifications"
         },
-        true,
-        None,
-    ))?;
-    let item = match update {
-        UpdateItem::Check => MenuItem::with_id(CHECK_UPDATES_ID, "Check for Updates…", true, None),
-        UpdateItem::Checking => MenuItem::new("Checking for Updates…", false, None),
+    ));
+    menu.push(match update {
+        UpdateItem::Check => TrayItem::action(CHECK_UPDATES_ID, "Check for Updates…"),
+        UpdateItem::Checking => {
+            TrayItem::action(CHECK_UPDATES_ID, "Checking for Updates…").enabled(false)
+        }
         UpdateItem::Available(version) => {
-            MenuItem::with_id(INSTALL_ID, format!("Update to {version}"), true, None)
+            TrayItem::action(INSTALL_ID, format!("Update to {version}"))
         }
         UpdateItem::Installing(version) => {
-            MenuItem::new(format!("Installing {version}…"), false, None)
+            TrayItem::action(INSTALL_ID, format!("Installing {version}…")).enabled(false)
         }
-        UpdateItem::Ready(version) => MenuItem::with_id(
-            RESTART_ID,
-            format!("Restart to Update to {version}"),
-            true,
-            None,
-        ),
-    };
-    menu.append(&item)?;
-    menu.append(&MenuItem::with_id(SHOW_ID, "Open Octowatcher", true, None))?;
-    menu.append(&MenuItem::with_id(QUIT_ID, "Quit Octowatcher", true, None))?;
-    Ok(menu)
+        UpdateItem::Ready(version) => {
+            TrayItem::action(RESTART_ID, format!("Restart to Update to {version}"))
+        }
+    });
+    menu.push(TrayItem::action(SHOW_ID, "Open Octowatcher"));
+    menu.push(TrayItem::action(QUIT_ID, "Quit Octowatcher"));
+    menu
 }
 
 fn truncate(title: &str) -> String {
@@ -216,36 +164,13 @@ fn truncate(title: &str) -> String {
 /// `assets/tray.svg`. Black on transparent, used as a template so
 /// macOS tints it for light and dark bars. Linux gets a white outline, since
 /// the panel's theme can differ from both the desktop and the app preference.
-fn tray_icon() -> Icon {
-    let (rgba, width, height) = tray_pixels();
+fn tray_icon() -> Result<TrayIcon, rune::TrayError> {
+    const PNG: &[u8] = include_bytes!("../../../assets/tray.png");
+    let (width, height, rgba) = rune::image::png_rgba_bytes(PNG)
+        .ok_or_else(|| rune::TrayError::Backend("invalid tray PNG".into()))?;
     #[cfg(not(target_os = "macos"))]
     let rgba = outlined_glyph(&rgba, width as usize, height as usize);
-    Icon::from_rgba(rgba, width, height).expect("icon buffer matches its size")
-}
-
-fn tray_pixels() -> (Vec<u8>, u32, u32) {
-    const PNG: &[u8] = include_bytes!("../../../assets/tray.png");
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(PNG));
-    decoder.set_transformations(png::Transformations::normalize_to_color8());
-    let mut reader = decoder
-        .read_info()
-        .expect("bundled tray icon is a valid PNG");
-    let mut rgba = vec![
-        0;
-        reader
-            .output_buffer_size()
-            .expect("tray icon fits in memory")
-    ];
-    let info = reader
-        .next_frame(&mut rgba)
-        .expect("bundled tray icon decodes");
-    assert_eq!(
-        info.color_type,
-        png::ColorType::Rgba,
-        "tray icon must be RGBA"
-    );
-    rgba.truncate(info.buffer_size());
-    (rgba, info.width, info.height)
+    Ok(TrayIcon::rgba(width, height, rgba).template(cfg!(target_os = "macos")))
 }
 
 /// Composite the black glyph over a two-pixel white halo (about one pixel at
@@ -283,8 +208,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tray_keeps_cached_reviews_clickable_while_showing_status() {
+        let pending = octowatcher_core::demo::engine(1_800_000_000).tray_reviews();
+        assert!(!pending.is_empty());
+        let menu = build_menu(&pending, UpdateItem::Checking, Some("Loading"), true);
+        assert_eq!(
+            menu[0],
+            TrayItem::action("status", "Loading").enabled(false)
+        );
+        for (pr, item) in pending.iter().zip(&menu[1..]) {
+            let TrayItem::Action {
+                id, enabled: true, ..
+            } = item
+            else {
+                panic!("expected an enabled review link");
+            };
+            assert_eq!(id, &format!("open:{}:{}", pr.account, pr.url));
+        }
+        assert!(menu.contains(&TrayItem::action(MUTE_ID, "Resume Review Notifications")));
+        assert!(
+            menu.contains(
+                &TrayItem::action(CHECK_UPDATES_ID, "Checking for Updates…").enabled(false)
+            )
+        );
+    }
+
+    #[test]
     fn linux_glyph_has_contrasting_strokes_for_light_and_dark_panels() {
-        let (source, width, height) = tray_pixels();
+        let (width, height, source) =
+            rune::image::png_rgba_bytes(include_bytes!("../../../assets/tray.png")).unwrap();
         let outlined = outlined_glyph(&source, width as usize, height as usize);
         assert_eq!(outlined.len(), source.len());
         let mut black = 0;

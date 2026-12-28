@@ -40,7 +40,7 @@ pub fn view(s: &Octowatcher, t: &Theme, layer: &mut Vec<El>) -> El {
                         .variant(IconButtonVariant::GhostMuted)
                         .label(format!("Stop watching {path}"))
                         .help("Stop watching this folder")
-                        .on_press_tx(move |s: &mut Octowatcher, tx: &mut Tx| {
+                        .on_press(move |s: &mut Octowatcher, tx: &mut Tx| {
                             s.command(Command::RemoveRoot(remove.clone()), tx)
                         })
                         .build(&t.k)
@@ -70,7 +70,7 @@ pub fn view(s: &Octowatcher, t: &Theme, layer: &mut Vec<El>) -> El {
             .child(
                 super::widgets::button("Add Folder…")
                     .icon(&icons::PLUS)
-                    .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| s.add_root(tx))
+                    .on_press(|s: &mut Octowatcher, tx: &mut Tx| s.add_root(tx))
                     .build(&t.k)
                     .key("add-root"),
             )
@@ -84,7 +84,7 @@ pub fn view(s: &Octowatcher, t: &Theme, layer: &mut Vec<El>) -> El {
                 .help("Look for new or removed clones in these folders")
                 .icon(&icons::FOLDER_SEARCH)
                 .disabled(s.engine.scanning())
-                .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| s.command(Command::Rescan, tx))
+                .on_press(|s: &mut Octowatcher, tx: &mut Tx| s.command(Command::Rescan, tx))
                 .build(&t.k)
                 .key("rescan"),
             ),

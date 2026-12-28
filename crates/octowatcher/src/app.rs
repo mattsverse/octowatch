@@ -357,15 +357,12 @@ impl Octowatcher {
             Some(Update::Ready(version)) => UpdateItem::Ready(version),
             Some(Update::Manual(_)) | None => UpdateItem::Check,
         };
-        self.tray_error = tray
-            .update(
-                &self.engine.tray_reviews(),
-                item,
-                self.engine.review_status().tray_message(),
-                self.engine.store().notifications_muted,
-            )
-            .err()
-            .map(|err| format!("could not update tray menu: {err:#}"));
+        tray.update(
+            &self.engine.tray_reviews(),
+            item,
+            self.engine.review_status().tray_message(),
+            self.engine.store().notifications_muted,
+        );
     }
 
     /// Writes unsaved state, then quits.
@@ -409,21 +406,10 @@ impl Octowatcher {
 /// The bundled 128 px app icon, decoded once.
 fn app_icon() -> rune::Pixels {
     const PNG: &[u8] = include_bytes!("../../../assets/icons/128x128.png");
-    let pixels = rune::Pixels::new();
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(PNG));
-    decoder.set_transformations(png::Transformations::normalize_to_color8());
-    if let Ok(mut reader) = decoder.read_info()
-        && let Some(size) = reader.output_buffer_size()
-    {
-        let mut rgba = vec![0; size];
-        if let Ok(info) = reader.next_frame(&mut rgba)
-            && info.color_type == png::ColorType::Rgba
-        {
-            rgba.truncate(info.buffer_size());
-            pixels.set(info.width, info.height, rgba);
-        }
+    match rune::image::png_rgba_bytes(PNG) {
+        Some((width, height, rgba)) => rune::Pixels::from_rgba(width, height, rgba),
+        None => rune::Pixels::new(),
     }
-    pixels
 }
 
 pub fn open_url(url: &str, tx: &mut Tx) {
@@ -450,7 +436,7 @@ pub fn snooze_duration_choices(default_minutes: u64) -> impl Iterator<Item = u64
 }
 
 pub fn display_path(path: &std::path::Path) -> String {
-    match dirs::home_dir().and_then(|home| path.strip_prefix(home).ok().map(PathBuf::from)) {
+    match std::env::home_dir().and_then(|home| path.strip_prefix(home).ok().map(PathBuf::from)) {
         Some(rel) => format!("~/{}", rel.display()),
         None => path.display().to_string(),
     }

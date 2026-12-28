@@ -453,7 +453,7 @@ fn update_banner(s: &Octowatcher, t: &Theme) -> Option<El> {
             Some(
                 super::widgets::button("Update")
                     .variant(ButtonVariant::Contrast)
-                    .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| {
+                    .on_press(|s: &mut Octowatcher, tx: &mut Tx| {
                         s.command(Command::InstallUpdate, tx)
                     })
                     .build(&t.k)
@@ -477,7 +477,7 @@ fn update_banner(s: &Octowatcher, t: &Theme) -> Option<El> {
                     .child(
                         super::widgets::button("Restart Now")
                             .variant(ButtonVariant::Contrast)
-                            .on_press_tx(|s: &mut Octowatcher, tx: &mut Tx| s.restart(tx))
+                            .on_press(|s: &mut Octowatcher, tx: &mut Tx| s.restart(tx))
                             .build(&t.k)
                             .key("update"),
                     ),
@@ -489,7 +489,7 @@ fn update_banner(s: &Octowatcher, t: &Theme) -> Option<El> {
                 format!("Octowatcher {} is available.", release.version),
                 Some(
                     super::widgets::button("Download")
-                        .on_press_tx(move |_: &mut Octowatcher, tx: &mut Tx| open_url(&url, tx))
+                        .on_press(move |_: &mut Octowatcher, tx: &mut Tx| open_url(&url, tx))
                         .build(&t.k)
                         .key("update"),
                 ),
@@ -806,7 +806,7 @@ fn review_row(
         .focusable(true)
         .focus_ring(2.0, -2.0, t.k.c.border_focus)
         .cursor(rune::Cursor::Pointer)
-        .on_press_tx(move |_: &mut Octowatcher, tx: &mut Tx| open_url(&url, tx))
+        .on_press(move |_: &mut Octowatcher, tx: &mut Tx| open_url(&url, tx))
         .child(monogram(t, owner, s.owner_slot(owner), snoozed).help(owner.to_string()))
         .child(
             col()

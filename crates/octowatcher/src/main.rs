@@ -116,12 +116,12 @@ fn main() {
         s.handle = Some(state_handle);
         s
     });
-    tray::listen(handle.clone());
     let pump = handle.clone();
     handle.update(move |s: &mut Octowatcher, tx| {
         // The tray needs the running event loop (NSApplication on macOS), so it starts here.
         // Without one, a quiet launch at login shows the window instead.
         match Tray::new(
+            pump.clone(),
             &s.engine.tray_reviews(),
             ReviewsStatus::Loading.tray_message(),
             s.engine.store().notifications_muted,
